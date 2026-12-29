@@ -1,0 +1,31 @@
+name: Build Jarvis APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair o zip
+        run: if [ -f Jarvis-source.zip ]; then unzip -o Jarvis-source.zip -x '.github/*'; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Baixar o Stockfish
+        run: |
+          curl -fL -o sf.tar https://github.com/official-stockfish/Stockfish/releases/download/sf_18/stockfish-android-armv8.tar
+          mkdir -p sf app/src/main/jniLibs/arm64-v8a
+          tar -xf sf.tar -C sf
+          cp "$(find sf -type f -name stockfish-android-armv8 | head -n1)" app/src/main/jniLibs/arm64-v8a/libstockfish.so
+      - name: Fonte Orbitron (opcional)
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL -o app/src/main/assets/orbitron.ttf "https://github.com/google/fonts/raw/main/ofl/orbitron/Orbitron%5Bwght%5D.ttf" || rm -f app/src/main/assets/orbitron.ttf
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
