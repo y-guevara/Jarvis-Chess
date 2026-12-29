@@ -31,6 +31,18 @@ jobs:
           curl -fL -o voz.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-pt_BR-faber-medium.tar.bz2
           tar -xjf voz.tar.bz2
           mv vits-piper-pt_BR-faber-medium app/src/main/assets/voz
+      - name: Compilar o motor de IA (llama.cpp oficial)
+        run: |
+          git clone --depth 1 --branch b13045 https://github.com/ggml-org/llama.cpp
+          cmake -S llama.cpp -B llama.cpp/build \
+            -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS=-march=armv8.2-a+dotprod -DCMAKE_CXX_FLAGS=-march=armv8.2-a+dotprod \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF \
+            -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+          cmake --build llama.cpp/build --target llama-server -j4
+          cp llama.cpp/build/bin/llama-server app/src/main/jniLibs/arm64-v8a/libllamaserver.so
+          $ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip app/src/main/jniLibs/arm64-v8a/libllamaserver.so
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
